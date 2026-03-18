@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AI vs Real Detector</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#071126;
+      --panel:#0f1a2b;
+      --muted:#9fb4c3;
+      --accent1:#00d2ff;
+      --accent2:#6dd3ff;
+      --real:#2cf08c;
+      --fake:#ff4f4f;
+      --card:#0b1522;
+      --radius:12px;
+    }
+
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body{
+      height: 150vh;
+      font-family:'Roboto',sans-serif;
+      background:linear-gradient(180deg,var(--bg),#041022 140%);
+      color:#eef6fb;
+      overflow:hidden;
+    }
+    body::before{
+      content:"";
+      position:fixed;inset:0;
+      background:url('https://images.unsplash.com/photo-1581091870625-3f53c85342c3?auto=format&fit=crop&w=1800&q=60') center/cover no-repeat;
+      opacity:0.08; filter:blur(4px); z-index:-2;
+    }
+    .overlay{ position:fixed; inset:0; background:linear-gradient(90deg, rgba(3,6,12,0.6), rgba(4,7,15,0.5)); z-index:-1; }
+
+    /* wider container */
+    .wrap{
+      width:100vw;
+      max-width:1366px;
+      margin:1vh auto;
+      padding:2vh 3vw;
+      border-radius:16px;
+      background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      box-shadow:0 12px 40px rgba(2,8,20,0.7);
+      height:98vh;
+      max-height:98vh;
+      overflow:auto;
+    }
+
+    .header{
+      display:flex; align-items:center; justify-content:space-between;
+      margin-bottom:22px;
+      padding:12px 16px;
+      border-radius:10px;
+      background:linear-gradient(90deg, rgba(0,210,255,0.06), rgba(109,211,255,0.02));
+    }
+    .title{font-family:'Orbitron',sans-serif; color:var(--accent1); font-size:2rem; letter-spacing:0.6px}
+    .subtitle{ color:var(--muted); font-size:1rem; }
+
+    .grid{
+      display:grid;
+      grid-template-columns: 1fr 1.5fr;
+      gap:24px;
+      align-items:start;
+    }
+
+    .panel{
+      background:linear-gradient(180deg, rgba(255,255,255,0.015), rgba(255,255,255,0.01));
+      border-radius:var(--radius);
+      padding:2vh 2vw;
+      box-shadow:0 10px 30px rgba(2,8,20,0.6);
+      min-height:auto;
+      max-height:92vh;
+      overflow:auto;
+    }
+
+    /* shorter upload column */
+    .upload-panel{
+      min-height:auto;
+      max-height:90vh;
+      overflow:auto;
+      align-self:start;
+    }
+
+  /* left upload */
+  .upload-area{ display:flex; flex-direction:column; gap:14px; align-items:center; max-height:68vh; overflow:auto; width:100%; }
+    .file-button{
+      background:linear-gradient(135deg,var(--accent1),var(--accent2));
+      color:#00121a; border:none; padding:14px 22px;
+      font-weight:700; border-radius:12px; cursor:pointer;
+      box-shadow:0 8px 24px rgba(0,210,255,0.08);
+    }
+    .file-input{ display:none; }
+    .preview img{
+      width:100%; border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,0.6);
+      display:block; margin:0 auto; max-height:52vh; object-fit:contain;
+      opacity:0; transition:opacity 0.5s ease;
+    }
+    .preview img.loaded{opacity:1;}
+    .hint{ color:var(--muted); font-size:0.92rem; text-align:center; }
+
+    /* results */
+    .results{ display:flex; flex-direction:column; gap:18px; padding:12px; }
+    .result-top{ display:flex; align-items:center; justify-content:space-between; }
+    .percentage{
+      font-family:'Orbitron',sans-serif;
+      font-size:2.6rem; color:var(--accent2);
+      background:linear-gradient(90deg, rgba(109,211,255,0.06), rgba(0,210,255,0.03));
+      padding:14px 18px; border-radius:12px; min-width:190px;
+      text-align:center; box-shadow:inset 0 -6px 18px rgba(0,0,0,0.25);
+    }
+    .label-text{ font-weight:700; margin-top:8px; font-size:1.1rem; transition:color 0.3s ease, text-shadow 0.3s ease; }
+    .label-text.real{ color:var(--real); text-shadow:0 0 14px rgba(44,240,140,0.6); }
+    .label-text.fake{ color:var(--fake); text-shadow:0 0 14px rgba(255,79,79,0.6); }
+    .label-small{ color:var(--muted); font-size:0.95rem; }
+
+    .plots{
+      display:grid; grid-template-columns: repeat(2,1fr);
+      gap:20px; align-items:start;
+    }
+    .plot-card{
+      background:var(--card); padding:12px; border-radius:12px;
+      text-align:center; min-height:200px;
+      box-shadow:0 10px 22px rgba(2,8,20,0.6);
+      display:flex; flex-direction:column; justify-content:flex-start;
+    }
+    .plot-header{ font-weight:700; color:#dff8ff; font-size:1rem; margin-bottom:6px }
+    .plot-placeholder{
+      width:100%; height:150px; border-radius:2px;
+      background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.00));
+      display:flex; align-items:center; justify-content:center;
+      overflow:hidden;
+    }
+    .plot-placeholder img{
+      max-width:100%; max-height:100%; object-fit:contain;
+      visibility:hidden; opacity:0; transition:opacity 0.6s ease;
+    }
+    .plot-placeholder img.loaded{visibility:visible; opacity:1;}
+    .small-note{ color:var(--muted); font-size:0.9rem; margin-top:6px; }
+
+    .btn-ghost{ background:transparent; border:1px solid rgba(255,255,255,0.08);
+      color:var(--muted); padding:8px 12px; border-radius:8px; cursor:pointer; }
+
+    @media (max-width:1000px){
+      .grid{ grid-template-columns: 1fr; }
+      .plots{ grid-template-columns: 1fr; }
+      .percentage{ font-size:2rem; min-width:140px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="overlay"></div>
+
+  <div class="wrap">
+    <div class="header">
+      <div class="title">AI vs Real Detector</div>
+     <!--- <div class="subtitle">Wider · Clearer · Enhanced Graphs</div>-->
+    </div>
+
+    <div class="grid">
+      <!-- LEFT -->
+      <section class="panel upload-panel">
+        <h2 style="font-size:1.1rem;color:var(--accent1);margin-bottom:10px">Upload Image</h2>
+        <div class="upload-area">
+          <button id="chooseBtn" class="file-button">Choose Image</button>
+          <input type="file" id="imageUpload" accept="image/*" class="file-input">
+          <div class="preview" id="preview"></div>
+          <div class="hint">Supports JPG · PNG · WEBP (≤8 MB)</div>
+          <button class="btn-ghost" onclick="fetchMetrics()">Refresh Metrics</button>
+        </div>
+      </section>
+
+      <!-- RIGHT -->
+      <aside class="panel results">
+        <div class="result-top">
+          <div>
+            <div class="label-small">AI Confidence</div>
+            <div id="resultInfo" class="percentage">No image</div>
+            <div id="labelText" class="label-text">—</div>
+          </div>
+          <div style="text-align:right">
+            <div class="label-small">Extra Info</div>
+            <div id="extra" class="small-note">—</div>
+          </div>
+        </div>
+
+        <div class="plots">
+          <div class="plot-card">
+            <div class="plot-header">Probability</div>
+            <div class="plot-placeholder"><img id="probBarImg" alt="Probability Bar"></div>
+            <div class="small-note">Predicted AI probability for this sample.</div>
+          </div>
+
+          <div class="plot-card">
+            <div class="plot-header">ROC (Sample)</div>
+            <div class="plot-placeholder"><img id="rocPointImg" alt="ROC Point Graph"></div>
+            <div class="small-note">Sample location on validation ROC.</div>
+          </div>
+
+          <div class="plot-card">
+            <div class="plot-header">Predicted Cell</div>
+            <div class="plot-placeholder"><img id="predCellImg" alt="Predicted Cell"></div>
+            <div class="small-note">Quadrant of predicted confusion cell.</div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const chooseBtn=document.getElementById('chooseBtn');
+    const imageUpload=document.getElementById('imageUpload');
+    chooseBtn.addEventListener('click',()=>imageUpload.click());
+
+    function setImgSrc(id,src){
+      const el=document.getElementById(id);
+      if(!el)return;
+      el.classList.remove('loaded');
+      if(!src){el.src='';return;}
+      const url=src+(src.includes('?')?'&':'?')+'cb='+Date.now();
+      el.src=url;
+      el.onload=()=>el.classList.add('loaded');
+      el.onerror=()=>el.classList.remove('loaded');
+    }
+
+    function clearPlots(){
+      ['probBarImg','rocPointImg','predCellImg'].forEach(i=>setImgSrc(i,''));
+    }
+
+    imageUpload.addEventListener('change',async(e)=>{
+      const file=e.target.files[0];
+      if(!file)return;
+      const reader=new FileReader();
+      reader.onload=()=>{
+        const img=document.createElement('img');
+        img.src=reader.result;
+        img.onload=()=>img.classList.add('loaded');
+        const prev=document.getElementById('preview');
+        prev.innerHTML='';
+        prev.appendChild(img);
+        document.getElementById('resultInfo').innerText='Detecting...';
+        document.getElementById('labelText').textContent='—';
+        document.getElementById('labelText').className='label-text';
+        clearPlots();
+        document.getElementById('extra').innerText='—';
+      };
+      reader.readAsDataURL(file);
+
+      const form=new FormData();
+      form.append('image',file);
+      const controller=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),30000);
+      try{
+        const resp=await fetch('/predict',{method:'POST',body:form,signal:controller.signal});
+        clearTimeout(timeout);
+        const text=await resp.text();
+        let json=null;
+        try{json=JSON.parse(text);}catch{}
+        if(!resp.ok||!json)throw new Error('Invalid response');
+        const prob=Number(json.probability);
+        const label=json.label?json.label.toLowerCase():(prob>=0.5?'fake':'real');
+        document.getElementById('resultInfo').innerText=Number.isFinite(prob)?`${(prob*100).toFixed(2)}%`:'No probability';
+        const lblEl=document.getElementById('labelText');
+        lblEl.textContent=label==='fake'||label.includes('ai')?'Fake (AI)':'Real (Authentic)';
+        lblEl.className=`label-text ${label==='fake'||label.includes('ai')?'fake':'real'}`;
+        if(json.plots){
+          setImgSrc('probBarImg',json.plots.prob_bar||'');
+          setImgSrc('rocPointImg',json.plots.roc_point||'');
+          setImgSrc('predCellImg',json.plots.pred_cell||'');
+        }
+        const extra=[];
+        if(json.analysis){
+          if(json.analysis.brightness!==undefined)extra.push(`brightness=${json.analysis.brightness}`);
+          if(json.analysis.intensity_variance!==undefined)extra.push(`variance=${json.analysis.intensity_variance}`);
+          if(json.analysis.heuristic)extra.push(json.analysis.heuristic);
+        }
+        document.getElementById('extra').innerText=extra.length?extra.join(' · '):'—';
+      }catch(e){
+        clearTimeout(timeout);
+        document.getElementById('resultInfo').innerText='Error';
+        document.getElementById('labelText').textContent='—';
+      }
+    });
+
+    async function fetchMetrics(){
+      try{
+        const r=await fetch('/metrics');
+        if(!r.ok)return;
+        const j=await r.json();
+        document.getElementById('extra').innerText=j.roc_auc?`ROC AUC: ${j.roc_auc.toFixed(4)}`:'—';
+      }catch{}
+    }
+
+    window.addEventListener('load',()=>{clearPlots();fetchMetrics();});
+  </script>
+</body>
+</html>
